@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Прислать тестовое сообщение"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -23,6 +28,27 @@ jobs:
           python-version: "3.12"
 
       - run: pip install -r requirements.txt
+
+      - name: Тестовое сообщение
+        if: ${{ inputs.test }}
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import os, requests
+          from bot import fetch_ads, format_ad, parse
+
+          ad = parse(fetch_ads()[0])
+          text = "✅ Связь есть, бот работает.\n\nСамое свежее объявление сейчас:\n\n" + format_ad(ad)
+          r = requests.post(
+              f"https://api.telegram.org/bot{os.environ['BOT_TOKEN']}/sendMessage",
+              json={"chat_id": os.environ["CHAT_ID"], "text": text, "parse_mode": "HTML"},
+              timeout=30,
+          )
+          print("ответ Telegram:", r.status_code, r.text[:300])
+          r.raise_for_status()
+          PY
 
       - name: Проверить новые объявления
         env:
